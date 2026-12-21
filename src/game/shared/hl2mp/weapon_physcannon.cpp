@@ -948,6 +948,7 @@ CWeaponPhysCannon::CWeaponPhysCannon( void )
 #ifdef CLIENT_DLL
 	m_nOldEffectState		= EFFECT_NONE;
 	m_bOldOpen				= false;
+	m_bEffectsOnViewModel	= false;
 #endif
 }
 
@@ -2134,11 +2135,71 @@ void CWeaponPhysCannon::UpdateElementPosition( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: An attachment of the model the effects are drawn on. The local player's weapon has
+//			the viewmodel's model on the client (C_BaseCombatWeapon::CalcOverrideModelIndex),
+//			a weapon of the player followed in first person keeps the world model: its
+//			attachment indices are not the viewmodel's, look them up there.
+//-----------------------------------------------------------------------------
+int CWeaponPhysCannon::LookupEffectAttachment( const char *pszName )
+{
+	if ( ShouldDrawUsingViewModel() )
+	{
+		CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
+		CBaseViewModel *vm = pOwner ? pOwner->GetViewModel() : NULL;
+		if ( vm )
+			return vm->LookupAttachment( pszName );
+	}
+	return LookupAttachment( pszName );
+}
+
+static const char *s_pszPhysCannonGlowAttachments[] = { "fork1b", "fork1m", "fork1t", "fork2b", "fork2m", "fork2t" };
+static const char *s_pszPhysCannonGlowAttachmentsThirdPerson[] = { "fork1m", "fork1t", "fork2m", "fork2t", "fork3m", "fork3t" };
+static const char *s_pszPhysCannonEndCapAttachments[] = { "fork1t", "fork2t", "fork3t" };
+
+//-----------------------------------------------------------------------------
+// Purpose: Attach the glow and end cap sprites for the current view (StartEffects sets them
+//			up once, for the view of that moment)
+//-----------------------------------------------------------------------------
+void CWeaponPhysCannon::RefreshEffectAttachments( void )
+{
+	COMPILE_TIME_ASSERT( ARRAYSIZE( s_pszPhysCannonGlowAttachments ) == NUM_GLOW_SPRITES );
+	COMPILE_TIME_ASSERT( ARRAYSIZE( s_pszPhysCannonGlowAttachmentsThirdPerson ) == NUM_GLOW_SPRITES );
+	COMPILE_TIME_ASSERT( ARRAYSIZE( s_pszPhysCannonEndCapAttachments ) == NUM_ENDCAP_SPRITES );
+
+	bool bViewModel = ShouldDrawUsingViewModel();
+	for ( int i = 0; i < NUM_GLOW_SPRITES; i++ )
+	{
+		m_Parameters[PHYSCANNON_GLOW1 + i].SetAttachment( LookupEffectAttachment( bViewModel ? s_pszPhysCannonGlowAttachments[i] : s_pszPhysCannonGlowAttachmentsThirdPerson[i] ) );
+	}
+	for ( int i = 0; i < NUM_ENDCAP_SPRITES; i++ )
+	{
+		m_Parameters[PHYSCANNON_ENDCAP1 + i].SetAttachment( LookupEffectAttachment( s_pszPhysCannonEndCapAttachments[i] ) );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Think function for the client
 //-----------------------------------------------------------------------------
 
 void CWeaponPhysCannon::ClientThink( void )
 {
+	// A spectator's or the SourceTV camera's view of the owner changed between first and third
+	// person: the effects move between the viewmodel and the world model (the local player's
+	// own view never does that while he holds the gun)
+	bool bViewModel = ShouldDrawUsingViewModel();
+	if ( bViewModel != m_bEffectsOnViewModel )
+	{
+		m_bEffectsOnViewModel = bViewModel;
+		m_Beams[0].Release();
+		m_Beams[1].Release();
+		m_Beams[2].Release();
+		RefreshEffectAttachments();
+		if ( m_EffectState != EFFECT_NONE )
+		{
+			DoEffect( m_EffectState, NULL );
+		}
+	}
+
 	// Update our elements visually
 	UpdateElementPosition();
 
@@ -2717,6 +2778,9 @@ void CWeaponPhysCannon::StartEffects( void )
 		}
 	}
 
+	m_bEffectsOnViewModel = ShouldDrawUsingViewModel();
+	RefreshEffectAttachments();
+
 #endif
 
 }
@@ -2827,8 +2891,8 @@ void CWeaponPhysCannon::DoEffectHolding( void )
 		CBaseEntity *pBeamEnt = pOwner->GetViewModel();
 
 		// Setup the beams
-		m_Beams[0].Init( LookupAttachment( "fork1t" ), 1, pBeamEnt, true );
-		m_Beams[1].Init( LookupAttachment( "fork2t" ), 1, pBeamEnt, true );
+		m_Beams[0].Init( LookupEffectAttachment( "fork1t" ), 1, pBeamEnt, true );
+		m_Beams[1].Init( LookupEffectAttachment( "fork2t" ), 1, pBeamEnt, true );
 
 		// Set them visible
 		m_Beams[0].SetVisible();
