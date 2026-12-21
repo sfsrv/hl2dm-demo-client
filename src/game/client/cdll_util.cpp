@@ -165,12 +165,29 @@ int GetSpectatorTarget( void )
 	}
 }
 
+C_BasePlayer *GetInEyeTarget( void )
+{
+	C_BasePlayer *pTarget = NULL;
+	if ( engine->IsHLTV() )
+	{
+		if ( HLTVCamera()->GetMode() == OBS_MODE_IN_EYE )
+			pTarget = ToBasePlayer( HLTVCamera()->GetPrimaryTarget() );
+	}
+	else
+	{
+		C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+		if ( pLocal && pLocal->GetObserverMode() == OBS_MODE_IN_EYE )
+			pTarget = ToBasePlayer( pLocal->GetObserverTarget() );
+	}
+	return ( pTarget && pTarget->IsAlive() ) ? pTarget : NULL;
+}
+
 C_BasePlayer *GetHudPlayer( void )
 {
-	if ( engine->IsHLTV() && HLTVCamera()->GetMode() == OBS_MODE_IN_EYE )
+	if ( engine->IsHLTV() )
 	{
-		C_BasePlayer *pTarget = ToBasePlayer( HLTVCamera()->GetPrimaryTarget() );
-		if ( pTarget && pTarget->IsAlive() )
+		C_BasePlayer *pTarget = GetInEyeTarget();
+		if ( pTarget )
 			return pTarget;
 	}
 	return C_BasePlayer::GetLocalPlayer();

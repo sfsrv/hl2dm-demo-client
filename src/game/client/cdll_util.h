@@ -83,6 +83,8 @@ int		GetSpectatorTarget();
 // SourceTV demo watched in first person the player the camera follows.
 class C_BasePlayer;
 C_BasePlayer *GetHudPlayer();
+// The player the local spectator, or the SourceTV camera, follows in first person; else NULL.
+C_BasePlayer *GetInEyeTarget();
 int		GetSpectatorMode( void );
 bool	IsPlayerIndex( int index );
 void	UpdateLocalPlayerVisionFlags();

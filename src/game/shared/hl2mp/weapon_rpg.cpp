@@ -2229,8 +2229,8 @@ int CLaserDot::DrawModel( int flags )
 
 	if ( pOwner != NULL && pOwner->IsDormant() == false )
 	{
-		// Always draw the dot in front of our faces when in first-person
-		if ( pOwner->IsLocalPlayer() )
+		// Always draw the dot in front of our faces when in first-person (also when followed in it)
+		if ( pOwner->IsLocalPlayer() || pOwner == GetInEyeTarget() )
 		{
 			// Take our view position and orientation
 			vecAttachment = CurrentViewOrigin();

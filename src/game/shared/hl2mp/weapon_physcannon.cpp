@@ -3286,8 +3286,8 @@ void CallbackPhyscannonImpact( const CEffectData &data )
 	Vector	dir = ( data.m_vOrigin - vecAttachment );
 	VectorNormalize( dir );
 
-	// Do special first-person fix-up
-	if ( pWeapon->GetOwner() == CBasePlayer::GetLocalPlayer() )
+	// Do special first-person fix-up (also for the player followed in first person)
+	if ( pWeapon->GetOwner() == CBasePlayer::GetLocalPlayer() || pWeapon->ShouldDrawUsingViewModel() )
 	{
 		// Translate the attachment entity to the viewmodel
 		C_BasePlayer *pPlayer = dynamic_cast<C_BasePlayer *>(pWeapon->GetOwner());

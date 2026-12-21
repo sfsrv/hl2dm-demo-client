@@ -326,7 +326,12 @@ bool C_BaseCombatWeapon::IsCarriedByLocalPlayer( void )
 //-----------------------------------------------------------------------------
 bool C_BaseCombatWeapon::ShouldDrawUsingViewModel( void )
 {
-	return IsCarriedByLocalPlayer() && !C_BasePlayer::ShouldDrawLocalPlayer();
+	if ( IsCarriedByLocalPlayer() )
+		return !C_BasePlayer::ShouldDrawLocalPlayer();
+
+	// Followed in first person (a spectator, a SourceTV demo): his viewmodel is drawn, so the
+	// effects of his active weapon (tracers, beams, the RPG laser, the gravity gun) start there too
+	return GetOwner() && GetOwner() == GetInEyeTarget() && m_iState == WEAPON_IS_ACTIVE;
 }
 
 
@@ -349,7 +354,7 @@ bool C_BaseCombatWeapon::GetShootPosition( Vector &vOrigin, QAngle &vAngles )
 	C_BaseCombatCharacter *pEnt = ToBaseCombatCharacter( GetOwner() );
 	if ( pEnt )
 	{
-		if ( pEnt == C_BasePlayer::GetLocalPlayer() )
+		if ( pEnt == C_BasePlayer::GetLocalPlayer() || pEnt == GetInEyeTarget() )
 		{
 			vAngles = pEnt->EyeAngles();
 		}
@@ -364,7 +369,7 @@ bool C_BaseCombatWeapon::GetShootPosition( Vector &vOrigin, QAngle &vAngles )
 	}
 
 	QAngle vDummy;
-	if ( IsActiveByLocalPlayer() && ShouldDrawLocalPlayerViewModel() )
+	if ( ( IsActiveByLocalPlayer() && ShouldDrawLocalPlayerViewModel() ) || ( !IsCarriedByLocalPlayer() && ShouldDrawUsingViewModel() ) )
 	{
 		C_BasePlayer *player = ToBasePlayer( pEnt );
 		C_BaseViewModel *vm = player ? player->GetViewModel( 0 ) : NULL;
