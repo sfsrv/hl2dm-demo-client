@@ -3156,6 +3156,11 @@ int CWeaponPhysCannon::DrawModel( int flags )
 	// Only render these on the transparent pass
 	if ( flags & STUDIO_TRANSPARENCY )
 	{
+		// Followed in first person, ViewModelDrawn draws them at the viewmodel; a second set here
+		// would float in the world (the local player's own world model is not drawn at all)
+		if ( ShouldDrawUsingViewModel() )
+			return 0;
+
 		DrawEffects();
 		return 1;
 	}
