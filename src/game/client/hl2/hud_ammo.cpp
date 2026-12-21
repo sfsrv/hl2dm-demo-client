@@ -119,12 +119,15 @@ void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 	// Clear out the vehicle entity
 	m_hCurrentVehicle = NULL;
 
-	C_BaseCombatWeapon *wpn = GetActiveWeapon();
+	C_BaseCombatWeapon *wpn = GetHudPlayer() ? GetHudPlayer()->GetActiveWeapon() : NULL;
 
 	hudlcd->SetGlobalStat( "(weapon_print_name)", wpn ? wpn->GetPrintName() : " " );
 	hudlcd->SetGlobalStat( "(weapon_name)", wpn ? wpn->GetName() : " " );
 
-	if ( !wpn || !player || !wpn->UsesPrimaryAmmo() )
+	// A followed player in a SourceTV demo: only his clip is known, not his reserve (m_iAmmo)
+	bool bClipOnly = ( player && player != C_BasePlayer::GetLocalPlayer() );
+
+	if ( !wpn || !player || !wpn->UsesPrimaryAmmo() || ( bClipOnly && wpn->Clip1() < 0 ) )
 	{
 		hudlcd->SetGlobalStat( "(ammo_primary)", "n/a" );
         hudlcd->SetGlobalStat( "(ammo_secondary)", "n/a" );
@@ -171,7 +174,7 @@ void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 		SetAmmo2(ammo2, false);
 
 		// update whether or not we show the total ammo display
-		if (wpn->UsesClipsForAmmo1())
+		if (wpn->UsesClipsForAmmo1() && !bClipOnly)
 		{
 			SetShouldDisplaySecondaryValue(true);
 			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence("WeaponUsesClips");
@@ -259,7 +262,7 @@ void CHudAmmo::OnThink()
 //-----------------------------------------------------------------------------
 void CHudAmmo::UpdateAmmoDisplays()
 {
-	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+	C_BasePlayer *player = GetHudPlayer();
 	IClientVehicle *pVehicle = player ? player->GetVehicle() : NULL;
 
 	if ( !pVehicle )
@@ -438,10 +441,11 @@ protected:
 	virtual void OnThink()
 	{
 		// set whether or not the panel draws based on if we have a weapon that supports secondary ammo
-		C_BaseCombatWeapon *wpn = GetActiveWeapon();
-		C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+		C_BaseCombatWeapon *wpn = GetHudPlayer() ? GetHudPlayer()->GetActiveWeapon() : NULL;
+		C_BasePlayer *player = GetHudPlayer();
 		IClientVehicle *pVehicle = player ? player->GetVehicle() : NULL;
-		if (!wpn || !player || pVehicle)
+		// A followed player's reserve ammo (m_iAmmo) is not in SourceTV demos
+		if (!wpn || !player || pVehicle || player != C_BasePlayer::GetLocalPlayer())
 		{
 			m_hCurrentActiveWeapon = NULL;
 			SetPaintEnabled(false);
@@ -459,8 +463,8 @@ protected:
 
 	void UpdateAmmoState()
 	{
-		C_BaseCombatWeapon *wpn = GetActiveWeapon();
-		C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+		C_BaseCombatWeapon *wpn = GetHudPlayer() ? GetHudPlayer()->GetActiveWeapon() : NULL;
+		C_BasePlayer *player = GetHudPlayer();
 
 		if (player && wpn && wpn->UsesSecondaryAmmo())
 		{

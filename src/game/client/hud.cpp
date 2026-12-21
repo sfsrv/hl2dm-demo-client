@@ -959,6 +959,17 @@ bool CHud::IsHidden( int iHudFlags )
 	if ( !pPlayer )
 		return true;
 
+	// SourceTV demo in first person: the followed player's view. His m_Local is not in the demo:
+	// no hidden flags of his, and the suit is taken as worn.
+	C_BasePlayer *pHudPlayer = GetHudPlayer();
+	if ( pHudPlayer != pPlayer )
+	{
+		int iHideHud = hidehud.GetInt();
+		if ( iHideHud & HIDEHUD_ALL )
+			return true;
+		return ( ( iHudFlags & iHideHud ) != 0 );
+	}
+
 	// Get current hidden flags
 	int iHideHud = pPlayer->m_Local.m_iHideHUD;
 	if ( hidehud.GetInt() )

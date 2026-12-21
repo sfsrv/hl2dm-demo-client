@@ -79,6 +79,10 @@ char	*VarArgs( PRINTF_FORMAT_STRING const char *format, ... );
 
 // Get the entity the local player is spectating (can be a player or a ragdoll entity).
 int		GetSpectatorTarget();
+// The player whose health, armor, suit power and ammo the HUD shows: the local player, or in a
+// SourceTV demo watched in first person the player the camera follows.
+class C_BasePlayer;
+C_BasePlayer *GetHudPlayer();
 int		GetSpectatorMode( void );
 bool	IsPlayerIndex( int index );
 void	UpdateLocalPlayerVisionFlags();

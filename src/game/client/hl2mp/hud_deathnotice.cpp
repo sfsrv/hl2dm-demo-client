@@ -75,6 +75,9 @@ private:
 	CHudTexture		*m_iconD_skull;  
 	CHudTexture		*m_iconD_headshot;  
 
+	// Headshot icon: the "D" of Counter-Strike: Source's death notice font (custom/headshot_event)
+	vgui::HFont		m_hHeadshotFont;
+
 	CUtlVector<DeathNoticeItem> m_DeathNotices;
 };
 
@@ -93,6 +96,7 @@ CHudDeathNotice::CHudDeathNotice( const char *pElementName ) :
 
 	m_iconD_headshot = NULL;
 	m_iconD_skull = NULL;
+	m_hHeadshotFont = INVALID_FONT;
 
 	SetHiddenBits( HIDEHUD_MISCSTATUS );
 
@@ -125,6 +129,15 @@ void CHudDeathNotice::VidInit( void )
 {
 	m_iconD_skull = gHUD.GetIcon( "d_skull" );
 	m_DeathNotices.Purge();
+
+	// As tall as the weapon icons (the HL2MP death notice font)
+	if ( m_hHeadshotFont == INVALID_FONT )
+	{
+		surface()->AddCustomFontFile( "csd", "resource/csd.ttf" );
+		m_hHeadshotFont = surface()->CreateFont();
+	}
+	int nTall = ( m_iconD_skull && m_iconD_skull->bRenderUsingFont ) ? surface()->GetFontTall( m_iconD_skull->hFont ) : vgui::scheme()->GetProportionalScaledValue( 28 );
+	surface()->SetFontGlyphSet( m_hHeadshotFont, "csd", nTall, 0, 0, 0, ISurface::FONTFLAG_CUSTOM | ISurface::FONTFLAG_ANTIALIAS | ISurface::FONTFLAG_ADDITIVE );
 }
 
 //-----------------------------------------------------------------------------
@@ -204,10 +217,17 @@ void CHudDeathNotice::Paint()
 		// misyl: Looks bad all crunched up in the corner.
 		int nPadding = vgui::scheme()->GetProportionalScaledValue( 16 );
 
+		const wchar_t wchHeadshot = L'D';
+		int headshotWide = 0;
+		if ( m_DeathNotices[i].bHeadshot && m_hHeadshotFont != INVALID_FONT )
+		{
+			headshotWide = surface()->GetCharacterWidth( m_hHeadshotFont, wchHeadshot );
+		}
+
 		int x;
 		if ( m_bRightJustify )
 		{
-			x =	GetWide() - len - iconWide - nPadding;
+			x =	GetWide() - len - iconWide - headshotWide - nPadding;
 		}
 		else
 		{
@@ -237,6 +257,15 @@ void CHudDeathNotice::Paint()
 		//If we're using a font char, this will ignore iconTall and iconWide
 		icon->DrawSelf( x, y, iconWide, iconTall, iconColor );
 		x += iconWide;		
+
+		if ( headshotWide )
+		{
+			surface()->DrawSetTextFont( m_hHeadshotFont );
+			surface()->DrawSetTextColor( iconColor );
+			surface()->DrawSetTextPos( x, y );
+			surface()->DrawUnicodeChar( wchHeadshot );
+			x += headshotWide;
+		}
 
 		SetColorForNoticePlayer( iVictimTeam );
 
@@ -317,6 +346,7 @@ void CHudDeathNotice::FireGameEvent( IGameEvent * event )
 	Q_strncpy( deathMsg.Victim.szName, victim_name, MAX_PLAYER_NAME_LENGTH );
 	deathMsg.flDisplayTime = gpGlobals->curtime + hud_deathnotice_time.GetFloat();
 	deathMsg.iSuicide = ( !killer || killer == victim );
+	deathMsg.bHeadshot = !deathMsg.iSuicide && event->GetBool( "headshot" );
 
 	// Try and find the death identifier in the icon list
 	deathMsg.iconDeath = gHUD.GetIcon( fullkilledwith );

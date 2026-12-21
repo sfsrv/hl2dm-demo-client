@@ -28,6 +28,7 @@
 #include "view.h"
 #include "ixboxsystem.h"
 #include "inputsystem/iinputsystem.h"
+#include "hltvcamera.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -162,6 +163,17 @@ int GetSpectatorTarget( void )
 	{
 		return  0;	// game not started yet
 	}
+}
+
+C_BasePlayer *GetHudPlayer( void )
+{
+	if ( engine->IsHLTV() && HLTVCamera()->GetMode() == OBS_MODE_IN_EYE )
+	{
+		C_BasePlayer *pTarget = ToBasePlayer( HLTVCamera()->GetPrimaryTarget() );
+		if ( pTarget && pTarget->IsAlive() )
+			return pTarget;
+	}
+	return C_BasePlayer::GetLocalPlayer();
 }
 
 int GetLocalPlayerTeam( void ) 

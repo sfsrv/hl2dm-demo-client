@@ -19,6 +19,7 @@
 
 #include "vgui_controls/AnimationController.h"
 #include "vgui/ILocalize.h"
+#include "c_basehlplayer.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -92,6 +93,14 @@ void CHudBattery::VidInit( void )
 //-----------------------------------------------------------------------------
 bool CHudBattery::ShouldDraw( void )
 {
+	// A followed player in a SourceTV demo: the Battery message goes only to him; the server puts
+	// his armor, negated, in m_HL2Local.m_iSquadMemberCount (no squads in HL2DM)
+	C_BasePlayer *pHudPlayer = GetHudPlayer();
+	if ( pHudPlayer && pHudPlayer != C_BasePlayer::GetLocalPlayer() )
+	{
+		m_iNewBat = MAX( -static_cast< C_BaseHLPlayer * >( pHudPlayer )->m_HL2Local.m_iSquadMemberCount, 0 );
+	}
+
 	bool bNeedsDraw = ( m_iBat != m_iNewBat ) || ( GetAlpha() > 0 );
 
 	return ( bNeedsDraw && CHudElement::ShouldDraw() );
