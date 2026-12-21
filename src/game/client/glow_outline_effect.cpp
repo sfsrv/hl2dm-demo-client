@@ -12,8 +12,17 @@
 #include "materialsystem/itexture.h"
 #include "view_shared.h"
 #include "viewpostprocess.h"
+#include "clienteffectprecachesystem.h"
 
 #define FULL_FRAME_TEXTURE "_rt_FullFrameFB"
+
+// HL2DM has no glow materials: the demo client ships TF2's in materials/temp, which sv_pure 1
+// servers whitelist
+#ifdef HL2MP
+#define GLOW_MATERIAL_DIR "temp/"
+#else
+#define GLOW_MATERIAL_DIR "dev/"
+#endif
 
 #if defined( GLOWS_ENABLE ) || defined( HL2MP )
 
@@ -23,6 +32,15 @@ ConVar glow_outline_effect_width( "glow_outline_width", "10.0f", FCVAR_CHEAT, "W
 extern bool g_bDumpRenderTargets; // in viewpostprocess.cpp
 
 CGlowObjectManager g_GlowObjectManager;
+
+#ifdef HL2MP
+// Referenced for the whole game, as tf_viewrender.cpp does for TF2: unreferenced, they are bound
+// with a reference count of 0, their textures not loaded
+CLIENTEFFECT_REGISTER_BEGIN( PrecacheGlowOutlineEffect )
+	CLIENTEFFECT_MATERIAL( GLOW_MATERIAL_DIR "glow_color" )
+	CLIENTEFFECT_MATERIAL( GLOW_MATERIAL_DIR "halo_add_to_screen" )
+CLIENTEFFECT_REGISTER_END()
+#endif
 
 struct ShaderStencilState_t
 {
@@ -107,7 +125,7 @@ void CGlowObjectManager::RenderGlowModels( const CViewSetup *pSetup, int nSplitS
 	// Set override material for glow color
 	IMaterial *pMatGlowColor = NULL;
 
-	pMatGlowColor = materials->FindMaterial( "temp/glow_color", TEXTURE_GROUP_OTHER, true );
+	pMatGlowColor = materials->FindMaterial( GLOW_MATERIAL_DIR "glow_color", TEXTURE_GROUP_OTHER, true );
 	g_pStudioRender->ForcedMaterialOverride( pMatGlowColor );
 
 	ShaderStencilState_t stencilState;
@@ -158,7 +176,7 @@ void CGlowObjectManager::ApplyEntityGlowEffects( const CViewSetup *pSetup, int n
 	// Render objects into stencil buffer					 //
 	//=======================================================//
 	// Set override shader to the same simple shader we use to render the glow models
-	IMaterial *pMatGlowColor = materials->FindMaterial( "temp/glow_color", TEXTURE_GROUP_OTHER, true );
+	IMaterial *pMatGlowColor = materials->FindMaterial( GLOW_MATERIAL_DIR "glow_color", TEXTURE_GROUP_OTHER, true );
 	g_pStudioRender->ForcedMaterialOverride( pMatGlowColor );
 
 	ShaderStencilState_t stencilStateDisable;
@@ -282,7 +300,7 @@ void CGlowObjectManager::ApplyEntityGlowEffects( const CViewSetup *pSetup, int n
 		// blobs. Now we need to stencil out the original objects by only writing pixels that have no            //
 		// stencil bits set in the range we care about.                                                          //
 		//=======================================================================================================//
-		IMaterial *pMatHaloAddToScreen = materials->FindMaterial( "temp/halo_add_to_screen", TEXTURE_GROUP_OTHER, true );
+		IMaterial *pMatHaloAddToScreen = materials->FindMaterial( GLOW_MATERIAL_DIR "halo_add_to_screen", TEXTURE_GROUP_OTHER, true );
 
 		// Do not fade the glows out at all (weight = 1.0)
 		IMaterialVar *pDimVar = pMatHaloAddToScreen->FindVar( "$C0_X", NULL );
