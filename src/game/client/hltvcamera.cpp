@@ -678,8 +678,8 @@ void C_HLTVCamera::FireGameEvent( IGameEvent * event)
 
 		if ( engine->IsPlayingDemo() )
         {
-			// for demo playback show full menu
-			gViewPortInterface->ShowPanel( PANEL_SPECMENU, true );
+			// for demo playback Valve showed the full menu (PANEL_SPECMENU) here; the demo client
+			// keeps the screen clear
 
 			SetMode( OBS_MODE_ROAMING );
 		}

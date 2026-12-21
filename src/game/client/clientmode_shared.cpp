@@ -741,7 +741,11 @@ int ClientModeShared::HandleSpectatorKeyInput( int down, ButtonCode_t keynum, co
 	// we are in spectator mode, open spectator menu
 	if ( down && pszCurrentBinding && Q_strcmp( pszCurrentBinding, "+duck" ) == 0 )
 	{
-		m_pViewport->ShowPanel( PANEL_SPECMENU, true );
+		// no spectator menu (the bar at the bottom of the screen) in demo playback
+		if ( !engine->IsPlayingDemo() )
+		{
+			m_pViewport->ShowPanel( PANEL_SPECMENU, true );
+		}
 		return 0; // we handled it, don't handle twice or send to server
 	}
 	else if ( down && pszCurrentBinding && Q_strcmp( pszCurrentBinding, "+attack" ) == 0 )
