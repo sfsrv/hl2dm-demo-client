@@ -15,6 +15,7 @@
 #include <vgui/ILocalize.h>
 #include <vgui/ISurface.h>
 #include "ihudlcd.h"
+#include "c_basehlplayer.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -114,6 +115,23 @@ void CHudAmmo::Reset()
 //-----------------------------------------------------------------------------
 // Purpose: called every frame to get ammo info from the weapon
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Purpose: The reserve ammo of the HUD player's active weapon. A player followed in a SourceTV
+//			demo has no m_iAmmo there (the owner gets it alone); the server packs the counts of
+//			his active weapon's ammo types in m_HL2Local.m_iSquadMedicCount, unused in HL2DM:
+//			the primary in the low 16 bits, the secondary above.
+//-----------------------------------------------------------------------------
+static int GetHudAmmoCount( C_BasePlayer *player, C_BaseCombatWeapon *wpn, bool bSecondary )
+{
+	if ( player != C_BasePlayer::GetLocalPlayer() )
+	{
+		int nPacked = static_cast< C_BaseHLPlayer * >( player )->m_HL2Local.m_iSquadMedicCount;
+		return bSecondary ? ( ( nPacked >> 16 ) & 0x7FFF ) : ( nPacked & 0xFFFF );
+	}
+
+	return player->GetAmmoCount( bSecondary ? wpn->GetSecondaryAmmoType() : wpn->GetPrimaryAmmoType() );
+}
+
 void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 {
 	// Clear out the vehicle entity
@@ -124,10 +142,7 @@ void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 	hudlcd->SetGlobalStat( "(weapon_print_name)", wpn ? wpn->GetPrintName() : " " );
 	hudlcd->SetGlobalStat( "(weapon_name)", wpn ? wpn->GetName() : " " );
 
-	// A followed player in a SourceTV demo: only his clip is known, not his reserve (m_iAmmo)
-	bool bClipOnly = ( player && player != C_BasePlayer::GetLocalPlayer() );
-
-	if ( !wpn || !player || !wpn->UsesPrimaryAmmo() || ( bClipOnly && wpn->Clip1() < 0 ) )
+	if ( !wpn || !player || !wpn->UsesPrimaryAmmo() )
 	{
 		hudlcd->SetGlobalStat( "(ammo_primary)", "n/a" );
         hudlcd->SetGlobalStat( "(ammo_secondary)", "n/a" );
@@ -149,13 +164,13 @@ void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 	if (ammo1 < 0)
 	{
 		// we don't use clip ammo, just use the total ammo count
-		ammo1 = player->GetAmmoCount(wpn->GetPrimaryAmmoType());
+		ammo1 = GetHudAmmoCount( player, wpn, false );
 		ammo2 = 0;
 	}
 	else
 	{
 		// we use clip ammo, so the second ammo is the total ammo
-		ammo2 = player->GetAmmoCount(wpn->GetPrimaryAmmoType());
+		ammo2 = GetHudAmmoCount( player, wpn, false );
 	}
 
 	hudlcd->SetGlobalStat( "(ammo_primary)", VarArgs( "%d", ammo1 ) );
@@ -174,7 +189,7 @@ void CHudAmmo::UpdatePlayerAmmo( C_BasePlayer *player )
 		SetAmmo2(ammo2, false);
 
 		// update whether or not we show the total ammo display
-		if (wpn->UsesClipsForAmmo1() && !bClipOnly)
+		if (wpn->UsesClipsForAmmo1())
 		{
 			SetShouldDisplaySecondaryValue(true);
 			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence("WeaponUsesClips");
@@ -444,8 +459,7 @@ protected:
 		C_BaseCombatWeapon *wpn = GetHudPlayer() ? GetHudPlayer()->GetActiveWeapon() : NULL;
 		C_BasePlayer *player = GetHudPlayer();
 		IClientVehicle *pVehicle = player ? player->GetVehicle() : NULL;
-		// A followed player's reserve ammo (m_iAmmo) is not in SourceTV demos
-		if (!wpn || !player || pVehicle || player != C_BasePlayer::GetLocalPlayer())
+		if (!wpn || !player || pVehicle)
 		{
 			m_hCurrentActiveWeapon = NULL;
 			SetPaintEnabled(false);
@@ -468,7 +482,7 @@ protected:
 
 		if (player && wpn && wpn->UsesSecondaryAmmo())
 		{
-			SetAmmo(player->GetAmmoCount(wpn->GetSecondaryAmmoType()));
+			SetAmmo( GetHudAmmoCount( player, wpn, true ) );
 		}
 
 		if ( m_hCurrentActiveWeapon != wpn )
