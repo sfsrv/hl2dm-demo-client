@@ -20,6 +20,8 @@
 #include "ienginevgui.h"
 #include "glow_outline_effect.h"
 #include "hl2mp_gamerules.h"
+#include "debugoverlay_shared.h"
+#include "view.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -203,4 +205,65 @@ bool ClientModeHL2MPNormal::DoPostScreenSpaceEffects( const CViewSetup *pSetup )
 	g_GlowObjectManager.RenderGlowEffects( pSetup, 0 );
 
 	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Spectator xray, as in CS:GO: in the free and fixed cameras, a line from each living player's
+// eyes to where he aims, with a box where it hits, fading with the distance from the camera
+//-----------------------------------------------------------------------------
+static void DrawXRayAimLines()
+{
+	if ( !spec_show_xray.GetBool() || !CanSeeSpectatorOnlyTools() )
+		return;
+
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	if ( !pLocal || ( pLocal->GetObserverMode() != OBS_MODE_FIXED && pLocal->GetObserverMode() != OBS_MODE_ROAMING ) )
+		return;
+
+	const Vector &vecCamPos = MainViewOrigin();
+
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		C_BasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer || pPlayer == pLocal || !pPlayer->IsAlive() || pPlayer->IsDormant() )
+			continue;
+
+		Vector aimDir;
+		AngleVectors( pPlayer->EyeAngles(), &aimDir );
+		Vector vecShootPos = pPlayer->EyePosition() + aimDir * 10;
+
+		trace_t result;
+		UTIL_TraceLine( pPlayer->EyePosition(), pPlayer->EyePosition() + 2000 * aimDir, MASK_SOLID|CONTENTS_DEBRIS|CONTENTS_HITBOX, pPlayer, COLLISION_GROUP_NONE, &result );
+
+		float flMaxLength = 1024;
+		float flLength = VectorLength( vecShootPos - vecCamPos );
+		float flLengthEndPoint = VectorLength( result.endpos - vecCamPos );
+		float flLengthLine = VectorLength( result.endpos - vecShootPos );
+		float flAlpha = ( 1.0f - ( clamp( flLength, 0, flMaxLength ) / flMaxLength ) ) * 255.0f;
+		float flAlphaEndPoint = ( 1.0f - ( clamp( flLengthEndPoint, 0, flMaxLength ) / flMaxLength ) ) * 180.0f;
+		if ( flAlphaEndPoint > flAlpha )
+			flAlpha = flAlphaEndPoint;
+
+		// reduce alpha if the line is really short
+		float flAlphaMult = clamp( flLengthLine, 0, 256.0f ) / 256.0f;
+		flAlpha *= flAlphaMult;
+
+		int r, g, b;
+		switch ( pPlayer->GetTeamNumber() )
+		{
+		case TEAM_COMBINE:	r = 0;   g = 120; b = 240; break;	// blue
+		case TEAM_REBELS:	r = 230; g = 128; b = 0;   break;	// orange
+		default:			r = 240; g = 60;  b = 60;  break;	// deathmatch: red
+		}
+
+		debugoverlay->AddBoxOverlay( result.endpos, Vector( -1, -1, -1 ), Vector( 1, 1, 1 ), QAngle( 0, 0, 0 ), r, g, b, (int)flAlpha, 0.01f );
+		debugoverlay->AddLineOverlayAlpha( result.endpos, vecShootPos, r, g, b, flAlpha, true, 0.01f );
+	}
+}
+
+void ClientModeHL2MPNormal::Update()
+{
+	BaseClass::Update();
+
+	DrawXRayAimLines();
 }
