@@ -14,7 +14,9 @@
 #include "utlvector.h"
 #include "mathlib/vector.h"
 
-#ifdef GLOWS_ENABLE
+// (HL2MP: the demo client's spectator xray; GLOWS_ENABLE would also receive m_bGlowEnabled,
+// which the vanilla HL2DM server does not send)
+#if defined( GLOWS_ENABLE ) || defined( HL2MP )
 
 class C_BaseEntity;
 class CViewSetup;

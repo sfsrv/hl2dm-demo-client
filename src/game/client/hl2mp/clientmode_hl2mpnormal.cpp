@@ -18,6 +18,8 @@
 #include "hl2mpclientscoreboard.h"
 #include "hl2mptextwindow.h"
 #include "ienginevgui.h"
+#include "glow_outline_effect.h"
+#include "hl2mp_gamerules.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -125,4 +127,80 @@ void ClientModeHL2MPNormal::Init()
 }
 
 
+//-----------------------------------------------------------------------------
+// Spectator xray, as in CS:GO (spec_show_xray): the outlines of the living players through walls,
+// for SourceTV and the spectator team. Client side only: the glows are drawn from the entities
+// the client already has.
+//-----------------------------------------------------------------------------
+static void Spec_Show_Xray_Changed( IConVar *pConVar, const char *pOldString, float flOldValue );
+ConVar spec_show_xray( "spec_show_xray", "0", FCVAR_ARCHIVE, "If set to 1, you can see player outlines through walls in SourceTV and as a spectator", Spec_Show_Xray_Changed );
 
+static int s_nXRayGlowHandles[ MAX_PLAYERS + 1 ];
+static bool s_bXRayGlowsRegistered = false;
+
+static bool CanSeeSpectatorOnlyTools()
+{
+	if ( engine->IsHLTV() )
+		return true;
+
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	return pLocal && pLocal->GetTeamNumber() == TEAM_SPECTATOR;
+}
+
+static void UpdateXRayGlows()
+{
+	bool bXRay = spec_show_xray.GetBool() && CanSeeSpectatorOnlyTools();
+	if ( !bXRay && !s_bXRayGlowsRegistered )
+		return;
+
+	if ( !s_bXRayGlowsRegistered )
+	{
+		for ( int i = 0; i <= MAX_PLAYERS; i++ )
+			s_nXRayGlowHandles[ i ] = g_GlowObjectManager.RegisterGlowObject( NULL, Vector( 1, 1, 1 ), 0.8f, false, false, GLOW_FOR_ALL_SPLIT_SCREEN_SLOTS );
+		s_bXRayGlowsRegistered = true;
+	}
+
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	C_BasePlayer *pInEye = GetInEyeTarget();
+
+	for ( int i = 1; i <= MAX_PLAYERS; i++ )
+	{
+		int nHandle = s_nXRayGlowHandles[ i ];
+		C_BasePlayer *pPlayer = ( bXRay && i <= gpGlobals->maxClients ) ? UTIL_PlayerByIndex( i ) : NULL;
+		if ( !pPlayer || pPlayer == pLocal || pPlayer == pInEye || !pPlayer->IsAlive() || pPlayer->IsDormant() )
+		{
+			g_GlowObjectManager.SetEntity( nHandle, NULL );
+			g_GlowObjectManager.SetRenderFlags( nHandle, false, false );
+			continue;
+		}
+
+		Vector vColor;
+		switch ( pPlayer->GetTeamNumber() )
+		{
+		case TEAM_COMBINE:	vColor.Init( 114.0f / 255.0f, 155.0f / 255.0f, 221.0f / 255.0f ); break;	// blue
+		case TEAM_REBELS:	vColor.Init( 224.0f / 255.0f, 175.0f / 255.0f, 86.0f / 255.0f ); break;	// yellow
+		default:			vColor.Init( 242.0f / 255.0f, 117.0f / 255.0f, 117.0f / 255.0f ); break;	// deathmatch: red
+		}
+
+		g_GlowObjectManager.SetEntity( nHandle, pPlayer );
+		g_GlowObjectManager.SetColor( nHandle, vColor );
+		// through walls only, as in CS:GO
+		g_GlowObjectManager.SetRenderFlags( nHandle, true, false );
+	}
+}
+
+static void Spec_Show_Xray_Changed( IConVar *pConVar, const char *pOldString, float flOldValue )
+{
+	UpdateXRayGlows();
+}
+
+bool ClientModeHL2MPNormal::DoPostScreenSpaceEffects( const CViewSetup *pSetup )
+{
+	if ( !BaseClass::DoPostScreenSpaceEffects( pSetup ) )
+		return false;
+
+	UpdateXRayGlows();
+	g_GlowObjectManager.RenderGlowEffects( pSetup, 0 );
+
+	return true;
+}
